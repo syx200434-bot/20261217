@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>數學闖關測驗</title>
+  <style>
+    /* 基本版面設定：置中卡片與深色電玩風背景 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, #1f2a48, #0d111c);
+      color: #ffffff;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      padding: 20px;
+    }
+
+    /* 測驗主卡片 */
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    /* 頂部狀態列：題號與得分 */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 16px;
+      color: #a8c0ff;
+      margin-bottom: 18px;
+    }
+
+    /* 數學題目顯示區 */
+    .question {
+      font-size: 40px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      margin: 16px 0 24px;
+      color: #ffd166;
+    }
+
+    /* 選項按鈕網格（2x2） */
+    .options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .opt-btn {
+      padding: 16px;
+      font-size: 22px;
+      font-weight: bold;
+      color: #ffffff;
+      background: rgba(59, 130, 246, 0.25);
+      border: 2px solid rgba(96, 165, 250, 0.6);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.2s ease;
+    }
+
+    .opt-btn:hover {
+      background: rgba(59, 130, 246, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .opt-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* 作答回饋訊息 */
+    .feedback {
+      min-height: 28px;
+      margin-top: 18px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .feedback.ok {
+      color: #4ade80;
+    }
+
+    .feedback.no {
+      color: #f87171;
+    }
+
+    /* 結束畫面按鈕 */
+    .restart-btn {
+      margin-top: 20px;
+      padding: 12px 24px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #0d111c;
+      background: #4ade80;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="quiz-card">
+    <!-- 動態由 JavaScript 渲染題目與結果 -->
+  </div>
+
+  <script>
+    // ==================== 1. 數學題庫設定 ====================
+    // 每題包含題目文字、四個選項與正確答案
+    const QUESTIONS = [
+      { q: '12 + 8 = ?', options: [18, 20, 22, 24], ans: 20 },
+      { q: '15 × 3 = ?', options: [35, 40, 45, 50], ans: 45 },
+      { q: '36 ÷ 4 = ?', options: [6, 8, 9, 12], ans: 9 },
+      { q: '25 - 9 = ?', options: [14, 15, 16, 17], ans: 16 },
+      { q: '7 × 8 + 4 = ?', options: [56, 58, 60, 62], ans: 60 },
+    ];
+
+    let currentIndex = 0; // 目前第幾題（從 0 開始）
+    let score = 0;        // 目前答對幾題
+    let locked = false;   // 作答後短暫鎖定，避免連點
+
+    const cardEl = document.getElementById('quiz-card');
+
+    // ==================== 2. 渲染目前題目 ====================
+    function renderQuestion() {
+      locked = false;
+      const item = QUESTIONS[currentIndex];
+
+      cardEl.innerHTML = `
+        <div class="status-bar">
+          <span>第 ${currentIndex + 1} / ${QUESTIONS.length} 題</span>
+          <span>得分：${score}</span>
+        </div>
+        <div class="question">${item.q}</div>
+        <div class="options">
+          ${item.options
+            .map(
+              (opt, idx) =>
+                `<button class="opt-btn" data-val="${opt}">${idx + 1}. ${opt}</button>`
+            )
+            .join('')}
+        </div>
+        <div class="feedback" id="feedback">點選選項或按鍵盤 1～4 作答</div>
+      `;
+
+      // 綁定每個選項按鈕的點擊事件
+      cardEl.querySelectorAll('.opt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          chooseAnswer(Number(btn.dataset.val));
+        });
+      });
+    }
+
+    // ==================== 3. 判斷答案與切換下一題 ====================
+    function chooseAnswer(val) {
+      if (locked) return;
+      locked = true;
+
+      const item = QUESTIONS[currentIndex];
+      const fbEl = document.getElementById('feedback');
+
+      if (val === item.ans) {
+        score++;
+        fbEl.textContent = '答對了！太棒了 🎉';
+        fbEl.className = 'feedback ok';
+      } else {
+        fbEl.textContent = `答錯囉！正確答案是 ${item.ans}`;
+        fbEl.className = 'feedback no';
+      }
+
+      // 0.9 秒後進入下一題或結算畫面
+      setTimeout(() => {
+        currentIndex++;
+        if (currentIndex < QUESTIONS.length) {
+          renderQuestion();
+        } else {
+          renderResult();
+        }
+      }, 900);
+    }
+
+    // ==================== 4. 顯示結算畫面 ====================
+    function renderResult() {
+      cardEl.innerHTML = `
+        <div class="status-bar">
+          <span>測驗完成</span>
+          <span>共 ${QUESTIONS.length} 題</span>
+        </div>
+        <div class="question">得分 ${score} / ${QUESTIONS.length}</div>
+        <div class="feedback ok">
+          ${score === QUESTIONS.length ? '全對通關！你是數學小高手！' : '完成挑戰！想再刷一次分數嗎？'}
+        </div>
+        <button class="restart-btn" id="restart-btn">再玩一次</button>
+      `;
+
+      document.getElementById('restart-btn').addEventListener('click', () => {
+        currentIndex = 0;
+        score = 0;
+        renderQuestion();
+      });
+    }
+
+    // ==================== 5. 支援鍵盤 1～4 快速作答 ====================
+    window.addEventListener('keydown', (e) => {
+      if (currentIndex >= QUESTIONS.length || locked) return;
+      const num = Number(e.key);
+      if (num >= 1 && num <= 4) {
+        const btns = cardEl.querySelectorAll('.opt-btn');
+        if (btns[num - 1]) {
+          chooseAnswer(Number(btns[num - 1].dataset.val));
+        }
+      }
+    });
+
+    // 啟動第一題
+    renderQuestion();
+  </script>
+</body>
+</html>
